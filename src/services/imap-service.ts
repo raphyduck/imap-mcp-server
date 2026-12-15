@@ -417,6 +417,10 @@ export class ImapService {
     criteria: SearchCriteria,
     limit?: number,
   ): Promise<{ messages: EmailMessage[]; uids: number[]; totalFound: number }> {
+    // Garde avant toute connexion : une limite invalide ne doit jamais tout recuperer en silence.
+    if (limit !== undefined && !(Number.isInteger(limit) && limit >= 0)) {
+      throw new Error(`limit invalide : entier >= 0 attendu, recu ${String(limit)}`);
+    }
     const client = await this.ensureConnected(accountId);
 
     let lock;
@@ -467,6 +471,10 @@ export class ImapService {
   }
 
   async getLatestEmails(accountId: string, folderName: string, count: number): Promise<EmailMessage[]> {
+    // Garde avant toute connexion : slice(-0) renverrait toute la boite.
+    if (!(Number.isInteger(count) && count >= 1)) {
+      throw new Error(`count invalide : entier >= 1 attendu, recu ${String(count)}`);
+    }
     const client = await this.ensureConnected(accountId);
 
     let lock;
@@ -478,7 +486,8 @@ export class ImapService {
         return [];
       }
 
-      const latestUids = [...uids].sort((a, b) => a - b).slice(-count);
+      // Les N plus grands UID (du plus recent au plus ancien), comme searchEmailsLimited.
+      const latestUids = [...uids].sort((a, b) => b - a).slice(0, count);
       const messages = await this.fetchEnvelopes(client, latestUids);
 
       return messages.sort((a, b) => b.date.getTime() - a.date.getTime());

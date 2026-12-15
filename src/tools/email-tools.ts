@@ -70,7 +70,7 @@ export function emailTools(
   // Search emails tool
   server.registerTool('imap_search_emails', {
     _meta: { 'hobbitton.at/connecteur': 'imap', 'hobbitton.at/agit': false },
-    description: 'Search a mailbox folder for emails matching criteria (sender, recipient, subject, body text, date range, read/flagged status). Use this to FIND messages when you know something about them but not their UID — e.g. "emails from amazon last week", "unread invoices". Returns lightweight headers (uid, from, subject, date); call imap_get_email with a returned uid to read full content. For the newest messages without criteria, prefer imap_get_latest_emails.',
+    description: 'Search a mailbox folder for emails matching criteria (sender, recipient, subject, body text, date range, read/flagged status). Use this to FIND messages when you know something about them but not their UID — e.g. "emails from amazon last week", "unread invoices". Returns lightweight headers (uid, from, subject, date); call imap_get_email with a returned uid to read full content. totalFound is the total number of matches; returned is how many headers were given (the newest ones, up to limit). For the newest messages without criteria, prefer imap_get_latest_emails.',
     inputSchema: {
       ...accountSelector,
       folder: z.string().default('INBOX').describe('Folder name (default: INBOX)'),
@@ -82,7 +82,7 @@ export function emailTools(
       before: z.string().optional().describe('Search emails before date (YYYY-MM-DD)'),
       seen: z.boolean().optional().describe('Filter by read/unread status'),
       flagged: z.boolean().optional().describe('Filter by flagged status'),
-      limit: z.coerce.number().optional().default(50).describe('Maximum number of results'),
+      limit: z.coerce.number().int().min(0).max(500).optional().default(50).describe('Maximum number of results: integer from 0 to 500, default 50. The newest matches come first. 0 = count only: totalFound is filled, no headers are returned. Values above 500 are refused.'),
     }
   }, async ({ accountId: rawAccountId, accountName, folder, limit, ...searchCriteria }) => {
     const accountId = accountManager.resolveAccountId(rawAccountId, accountName);
@@ -662,7 +662,7 @@ export function emailTools(
     inputSchema: {
       ...accountSelector,
       folder: z.string().default('INBOX').describe('Folder name'),
-      count: z.coerce.number().default(10).describe('Number of emails to retrieve'),
+      count: z.coerce.number().int().min(1).max(500).default(10).describe('Number of emails to retrieve: integer from 1 to 500, default 10. The newest come first; values above 500 are refused.'),
     }
   }, async ({ accountId: rawAccountId, accountName, folder, count }) => {
     const accountId = accountManager.resolveAccountId(rawAccountId, accountName);

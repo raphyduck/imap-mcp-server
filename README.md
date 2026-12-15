@@ -220,7 +220,7 @@ Once configured, the IMAP MCP server provides the following tools in Claude:
   - from, to, subject, body: Search criteria
   - since, before: Date filters
   - seen, flagged: Status filters
-  - limit: Max results (default: 50)
+  - limit: Max results, integer 0 to 500 (default: 50). 0 = count only (totalFound, no headers); the newest matches are returned first
   ```
 
 - **imap_get_email**: Get full email content
@@ -239,7 +239,7 @@ Once configured, the IMAP MCP server provides the following tools in Claude:
   Parameters:
   - accountId: Account ID
   - folder: Folder name (default: INBOX)
-  - count: Number of emails (default: 10)
+  - count: Number of emails, integer 1 to 500 (default: 10); the newest come first
   ```
 
 - **imap_mark_as_read/unread**: Change email read status

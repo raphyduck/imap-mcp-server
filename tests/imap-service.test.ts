@@ -315,6 +315,45 @@ describe('ImapService', () => {
       expect(result.uids).toEqual([105, 103, 101]);
     });
 
+    it('fetches the N highest UIDs and passes exactly that set to FETCH', async () => {
+      mockInstance.searchMock.mockResolvedValue([10, 40, 20, 30, 50]);
+      mockInstance.fetchMock.mockReturnValue({
+        [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true }) }),
+      });
+
+      await imapService.connect(mockAccount);
+      const result = await imapService.searchEmailsLimited(mockAccount.id, 'INBOX', {}, 3);
+
+      expect(mockInstance.fetchMock.mock.calls[0][0]).toEqual([50, 40, 30]);
+      expect(result.totalFound).toBe(5);
+    });
+
+    it('without a limit, every UID is fetched and totalFound is the SEARCH total', async () => {
+      mockInstance.searchMock.mockResolvedValue([1, 2, 3, 4, 5]);
+      mockInstance.fetchMock.mockReturnValue({
+        [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true }) }),
+      });
+
+      await imapService.connect(mockAccount);
+      const result = await imapService.searchEmailsLimited(mockAccount.id, 'INBOX', {});
+
+      expect(mockInstance.fetchMock.mock.calls[0][0]).toEqual([5, 4, 3, 2, 1]);
+      expect(result.uids).toHaveLength(5);
+      expect(result.totalFound).toBe(5);
+    });
+
+    it.each([-1, Number.NaN, 2.5])('refuses an invalid limit %s before any connection or FETCH', async (bad) => {
+      mockInstance.searchMock.mockResolvedValue([1, 2, 3]);
+
+      await imapService.connect(mockAccount);
+      mockInstance.searchMock.mockClear();
+      await expect(
+        imapService.searchEmailsLimited(mockAccount.id, 'INBOX', {}, bad),
+      ).rejects.toThrow(/limit invalide/);
+      expect(mockInstance.searchMock).not.toHaveBeenCalled();
+      expect(mockInstance.fetchMock).not.toHaveBeenCalled();
+    });
+
     it('a limit of zero fetches no envelope at all (UIDs only)', async () => {
       mockInstance.searchMock.mockResolvedValue([7, 8, 9]);
 
@@ -405,14 +444,37 @@ describe('ImapService', () => {
       await imapService.connect(mockAccount);
       const result = await imapService.getLatestEmails(mockAccount.id, 'INBOX', 2);
 
+      // Les N plus grands UID, du plus grand au plus petit (comme searchEmailsLimited).
       expect(mockInstance.fetchMock).toHaveBeenCalledWith(
-        [3, 4],
+        [4, 3],
         expect.objectContaining({ uid: true, envelope: true, flags: true, internalDate: true }),
         { uid: true }
       );
       expect(result).toHaveLength(2);
       expect(result[0].uid).toBe(4);
       expect(result[1].uid).toBe(3);
+    });
+
+    it.each([0, -1, Number.NaN, 2.5])('refuses an invalid count %s without any FETCH', async (bad) => {
+      mockInstance.searchMock.mockResolvedValue([1, 2, 3]);
+
+      await imapService.connect(mockAccount);
+      mockInstance.searchMock.mockClear();
+      await expect(imapService.getLatestEmails(mockAccount.id, 'INBOX', bad)).rejects.toThrow(/count invalide/);
+      expect(mockInstance.searchMock).not.toHaveBeenCalled();
+      expect(mockInstance.fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('a count above the mailbox size returns every message', async () => {
+      mockInstance.searchMock.mockResolvedValue([7, 8]);
+      mockInstance.fetchMock.mockReturnValue({
+        [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true }) }),
+      });
+
+      await imapService.connect(mockAccount);
+      await imapService.getLatestEmails(mockAccount.id, 'INBOX', 50);
+
+      expect(mockInstance.fetchMock.mock.calls[0][0]).toEqual([8, 7]);
     });
   });
 
